@@ -1,0 +1,267 @@
+{
+  "info": {
+    "name": "SEAPEDIA API",
+    "description": "Full API collection for SEAPEDIA — a multi-role e-commerce marketplace (Admin, Seller, Buyer, Driver). Import this into Postman and set the `baseUrl` and `token` variables (or run Login/Switch Role requests, which auto-save the token via test scripts).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "" },
+    { "key": "productId", "value": "" },
+    { "key": "orderId", "value": "" },
+    { "key": "jobId", "value": "" },
+    { "key": "addressId", "value": "" },
+    { "key": "cartItemId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"buyerdemo\",\n  \"email\": \"buyerdemo@seapedia.com\",\n  \"password\": \"password123\",\n  \"roles\": [\"BUYER\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (single role / admin)",
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) { const data = pm.response.json(); if (data.token) pm.collectionVariables.set('token', data.token); }"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"buyer@seapedia.com\",\n  \"password\": \"buyer123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (multi-role account)",
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) { const data = pm.response.json(); if (data.tempToken) pm.collectionVariables.set('tempToken', data.tempToken); }"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"multi@seapedia.com\",\n  \"password\": \"multi123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Switch Role (after multi-role login)",
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) { const data = pm.response.json(); if (data.token) pm.collectionVariables.set('token', data.token); }"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/switch-role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tempToken\": \"{{tempToken}}\",\n  \"role\": \"SELLER\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Set Active Role (mid-session switch)",
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 200) { const data = pm.response.json(); if (data.token) pm.collectionVariables.set('token', data.token); }"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/active-role",
+            "body": { "mode": "raw", "raw": "{\n  \"role\": \"BUYER\"\n}" }
+          }
+        },
+        {
+          "name": "Get Current User (me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public",
+      "item": [
+        { "name": "List Products", "request": { "method": "GET", "url": "{{baseUrl}}/products?page=1&limit=12" } },
+        { "name": "Get Product Detail", "request": { "method": "GET", "url": "{{baseUrl}}/products/{{productId}}" } },
+        { "name": "List Stores", "request": { "method": "GET", "url": "{{baseUrl}}/stores" } },
+        { "name": "Get Store Detail", "request": { "method": "GET", "url": "{{baseUrl}}/stores/:storeId" } },
+        { "name": "List Application Reviews", "request": { "method": "GET", "url": "{{baseUrl}}/reviews" } },
+        {
+          "name": "Submit Application Review (guest-allowed)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/reviews",
+            "body": { "mode": "raw", "raw": "{\n  \"reviewerName\": \"Andi\",\n  \"rating\": 5,\n  \"comment\": \"Aplikasinya keren dan mudah digunakan!\"\n}" }
+          }
+        },
+        { "name": "List Vouchers (public)", "request": { "method": "GET", "url": "{{baseUrl}}/discounts/vouchers" } },
+        { "name": "List Promos (public)", "request": { "method": "GET", "url": "{{baseUrl}}/discounts/promos" } }
+      ]
+    },
+    {
+      "name": "Seller",
+      "item": [
+        {
+          "name": "Create/Update Store",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/seller/store",
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Toko Demo\",\n  \"description\": \"Toko demo untuk testing\"\n}" }
+          }
+        },
+        { "name": "Get My Store", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/seller/store/me" } },
+        { "name": "List My Products", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/seller/products" } },
+        {
+          "name": "Create Product",
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('productId', pm.response.json().id); }"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/seller/products",
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Produk Demo\",\n  \"description\": \"Deskripsi produk demo\",\n  \"price\": 100000,\n  \"stock\": 20\n}" }
+          }
+        },
+        {
+          "name": "Update Product",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/seller/products/{{productId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"price\": 120000,\n  \"stock\": 15\n}" }
+          }
+        },
+        { "name": "Delete Product", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/seller/products/{{productId}}" } },
+        { "name": "List Incoming Orders", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/seller/orders" } },
+        { "name": "Get Order Detail", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/seller/orders/{{orderId}}" } },
+        { "name": "Process Order (→ Menunggu Pengirim)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/seller/orders/{{orderId}}/process" } },
+        { "name": "Seller Income Report", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/seller/report" } }
+      ]
+    },
+    {
+      "name": "Buyer",
+      "item": [
+        { "name": "Get Wallet", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/buyer/wallet" } },
+        {
+          "name": "Top Up Wallet",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/buyer/wallet/topup",
+            "body": { "mode": "raw", "raw": "{\n  \"amount\": 500000\n}" }
+          }
+        },
+        { "name": "List Addresses", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/buyer/addresses" } },
+        {
+          "name": "Create Address",
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('addressId', pm.response.json().id); }"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/buyer/addresses",
+            "body": { "mode": "raw", "raw": "{\n  \"label\": \"Rumah\",\n  \"detail\": \"Jl. Contoh No. 123, Surabaya\",\n  \"isDefault\": true\n}" }
+          }
+        },
+        { "name": "Get Cart", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/buyer/cart" } },
+        {
+          "name": "Add Item to Cart",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/buyer/cart/items",
+            "body": { "mode": "raw", "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 2\n}" }
+          }
+        },
+        {
+          "name": "Update Cart Item Quantity",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/buyer/cart/items/{{cartItemId}}",
+            "body": { "mode": "raw", "raw": "{\n  \"quantity\": 3\n}" }
+          }
+        },
+        { "name": "Remove Cart Item", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/buyer/cart/items/{{cartItemId}}" } },
+        { "name": "Clear Cart", "request": { "method": "DELETE", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/buyer/cart" } },
+        {
+          "name": "Validate Discount Code",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/discounts/validate",
+            "body": { "mode": "raw", "raw": "{\n  \"voucherCode\": \"SAVE10\",\n  \"promoCode\": \"PROMO20\",\n  \"subtotal\": 200000\n}" }
+          }
+        },
+        {
+          "name": "Checkout",
+          "event": [{ "listen": "test", "script": { "exec": ["if (pm.response.code === 201) { pm.collectionVariables.set('orderId', pm.response.json().id); }"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/buyer/checkout",
+            "body": { "mode": "raw", "raw": "{\n  \"addressId\": \"{{addressId}}\",\n  \"deliveryMethod\": \"REGULAR\",\n  \"voucherCode\": \"SAVE10\"\n}" }
+          }
+        },
+        { "name": "Order History", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/buyer/orders" } },
+        { "name": "Order Detail", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/buyer/orders/{{orderId}}" } },
+        { "name": "Spending Report", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/buyer/report" } }
+      ]
+    },
+    {
+      "name": "Driver",
+      "item": [
+        { "name": "Find Available Jobs", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/driver/jobs" } },
+        { "name": "Get Job Detail", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/driver/jobs/{{jobId}}" } },
+        { "name": "Take Job", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/driver/jobs/{{jobId}}/take" } },
+        { "name": "Complete Job", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/driver/jobs/{{jobId}}/complete" } },
+        { "name": "Driver Dashboard (active job, history, earnings)", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/driver/dashboard" } }
+      ]
+    },
+    {
+      "name": "Admin",
+      "item": [
+        { "name": "Monitoring Dashboard", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/admin/dashboard" } },
+        { "name": "Get System Time", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/admin/system-time" } },
+        { "name": "Simulate Next Day (+ auto overdue handling)", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/admin/simulate-next-day" } },
+        { "name": "Check Overdue Now", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }], "url": "{{baseUrl}}/admin/check-overdue" } },
+        {
+          "name": "Create Voucher",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/vouchers",
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"NEWVOUCH\",\n  \"discount\": 15,\n  \"type\": \"PERCENTAGE\",\n  \"expiresAt\": \"2026-12-31\",\n  \"usageLimit\": 50\n}" }
+          }
+        },
+        {
+          "name": "Create Promo",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin/promos",
+            "body": { "mode": "raw", "raw": "{\n  \"code\": \"NEWPROMO\",\n  \"discount\": 25000,\n  \"type\": \"FIXED\",\n  \"expiresAt\": \"2026-12-31\"\n}" }
+          }
+        }
+      ]
+    }
+  ]
+}

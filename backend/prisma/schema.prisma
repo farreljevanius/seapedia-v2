@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  roles        UserRole[]
+  store        Store?
+  wallet       Wallet?
+  addresses    Address[]
+  cart         Cart?
+  orders       Order[]       @relation("BuyerOrders")
+  driverOrders Order[]       @relation("DriverOrders")
+  reviews      Review[]
+  driverJobs   DeliveryJob[]
+}
+
+model UserRole {
+  id     String @id @default(cuid())
+  userId String
+  role   String // ADMIN, SELLER, BUYER, DRIVER
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+}
+
+model Store {
+  id          String   @id @default(cuid())
+  sellerId    String   @unique
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  seller   User      @relation(fields: [sellerId], references: [id])
+  products Product[]
+  orders   Order[]
+  carts    Cart[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  storeId     String
+  name        String
+  description String?
+  price       Float
+  stock       Int      @default(0)
+  imageUrl    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  store      Store       @relation(fields: [storeId], references: [id])
+  cartItems  CartItem[]
+  orderItems OrderItem[]
+}
+
+model Review {
+  id           String   @id @default(cuid())
+  reviewerName String
+  rating       Int
+  comment      String
+  userId       String?
+  createdAt    DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+}
+
+model Wallet {
+  id      String @id @default(cuid())
+  userId  String @unique
+  balance Float  @default(0)
+
+  user         User                @relation(fields: [userId], references: [id])
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id          String   @id @default(cuid())
+  walletId    String
+  amount      Float
+  type        String // TOPUP, PAYMENT, REFUND
+  description String
+  createdAt   DateTime @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String
+  detail    String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id])
+  orders Order[]
+}
+
+model Cart {
+  id      String  @id @default(cuid())
+  userId  String  @unique
+  storeId String?
+
+  user  User       @relation(fields: [userId], references: [id])
+  store Store?     @relation(fields: [storeId], references: [id])
+  items CartItem[]
+}
+
+model CartItem {
+  id        String @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int    @default(1)
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@unique([cartId, productId])
+}
+
+model Order {
+  id             String    @id @default(cuid())
+  buyerId        String
+  storeId        String
+  driverId       String?
+  addressId      String?
+  deliveryMethod String // INSTANT, NEXT_DAY, REGULAR
+  voucherCode    String?
+  promoCode      String?
+  subtotal       Float
+  discount       Float     @default(0)
+  deliveryFee    Float
+  tax            Float
+  total          Float
+  status         String    @default("SEDANG_DIKEMAS")
+  isRefunded     Boolean   @default(false)
+  sellerIncome   Float     @default(0)
+  driverEarning  Float     @default(0)
+  dueDate        DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  buyer         User                 @relation("BuyerOrders", fields: [buyerId], references: [id])
+  store         Store                @relation(fields: [storeId], references: [id])
+  driver        User?                @relation("DriverOrders", fields: [driverId], references: [id])
+  address       Address?             @relation(fields: [addressId], references: [id])
+  items         OrderItem[]
+  statusHistory OrderStatusHistory[]
+  deliveryJob   DeliveryJob?
+}
+
+model OrderItem {
+  id        String @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  price     Float
+
+  order   Order   @relation(fields: [orderId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model OrderStatusHistory {
+  id        String   @id @default(cuid())
+  orderId   String
+  status    String
+  note      String?
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+model Voucher {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  discount   Float
+  type       String   @default("PERCENTAGE") // PERCENTAGE, FIXED
+  expiresAt  DateTime
+  usageLimit Int
+  usedCount  Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
+model Promo {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  discount  Float
+  type      String   @default("PERCENTAGE") // PERCENTAGE, FIXED
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model DeliveryJob {
+  id          String    @id @default(cuid())
+  orderId     String    @unique
+  driverId    String?
+  status      String    @default("AVAILABLE") // AVAILABLE, TAKEN, COMPLETED
+  earning     Float     @default(0)
+  takenAt     DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  order  Order @relation(fields: [orderId], references: [id])
+  driver User? @relation(fields: [driverId], references: [id])
+}
+
+model SystemConfig {
+  id                  String @id @default("main")
+  simulatedDaysOffset Int    @default(0)
+}
